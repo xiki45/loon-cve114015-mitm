@@ -1,0 +1,42 @@
+name: build-loon-cve114015
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      BASE_IPA_BASE64: ${{ secrets.BASE_IPA_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Decode base IPA
+        if: env.BASE_IPA_BASE64 != ''
+        run: |
+          mkdir -p build/artifacts
+          printf '%s' "$BASE_IPA_BASE64" | base64 --decode \
+            > build/Loon-3.5.5-decrypted.ipa
+
+      - name: Build and verify
+        run: |
+          mkdir -p build/artifacts
+          if [ -n "$BASE_IPA_BASE64" ]; then
+            BASE_IPA=build/Loon-3.5.5-decrypted.ipa \
+            OUTPUT_IPA=build/artifacts/Loon-3.5.5-CVE114015-r4.ipa \
+              ./build.sh
+          else
+            ./build.sh
+          fi
+          cp .build/build-ios-plugin/CVE114015Tunnel.dylib build/artifacts/
+          cp .build/build-ios-plugin/CVE114015UI.dylib build/artifacts/
+          cp .build/host-tests.log build/artifacts/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loon-cve114015
+          path: build/artifacts/
+          if-no-files-found: error
